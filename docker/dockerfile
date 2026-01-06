@@ -1,0 +1,21 @@
+# Utilisation d'une image Maven pour la compilation
+FROM maven:3.8.6-eclipse-temurin-17 AS build
+WORKDIR /app
+
+# On copie l'intégralité du projet
+COPY . .
+
+# On lance directement la compilation (les dépendances seront téléchargées ici)
+# -DskipTests permet de gagner du temps en ignorant les tests unitaires
+RUN mvn clean package -DskipTests
+
+# Image finale légère pour l'exécution (JRE uniquement)
+FROM eclipse-temurin:17-jre-alpine
+WORKDIR /app
+
+# On récupère le fichier .jar généré (PetClinic génère un jar dans /target)
+COPY --from=build /app/target/*.jar app.jar
+
+EXPOSE 8080
+
+ENTRYPOINT ["java", "-jar", "app.jar"]

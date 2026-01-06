@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: petclinic-service
+  namespace: petclinic-dev
+  labels:
+    app: petclinic
+    tier: frontend
+spec:
+  selector:
+    app: petclinic
+  ports:
+  - port: 80
+    targetPort: 8080
+    protocol: TCP
+    name: http
+  type: ClusterIP  # 👈 Changé de NodePort à ClusterIP

@@ -1,0 +1,120 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: petclinic-deployment
+  namespace: petclinic-dev
+  labels:
+    app: petclinic
+    tier: frontend
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: petclinic
+  template:
+    metadata:
+      labels:
+        app: petclinic
+        tier: frontend
+    spec:
+      containers:
+      - name: petclinic
+        image: ambad925/spring-petclinic:v1
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 8080
+          name: http
+
+        # -------------------------------------------------
+        #  Variables d'environnement
+        # -------------------------------------------------
+        env:
+        - name: SPRING_PROFILES_ACTIVE
+          valueFrom:
+            configMapKeyRef:
+              name: petclinic-config
+              key: spring.profiles.active
+
+        - name: SPRING_DATASOURCE_URL
+          valueFrom:
+            configMapKeyRef:
+              name: petclinic-config
+              key: spring.datasource.url
+
+        - name: SPRING_DATASOURCE_DRIVER_CLASS_NAME
+          valueFrom:
+            configMapKeyRef:
+              name: petclinic-config
+              key: spring.datasource.driver-class-name
+
+        # ✅ Credentials MySQL (depuis le Secret mysql-secret)
+        - name: SPRING_DATASOURCE_USERNAME
+          valueFrom:
+            secretKeyRef:
+              name: mysql-secret
+              key: username
+
+        - name: SPRING_DATASOURCE_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: mysql-secret
+              key: password
+
+        # ✅ AJOUT : Configuration JPA et logging
+        - name: SPRING_JPA_DATABASE_PLATFORM
+          valueFrom:
+            configMapKeyRef:
+              name: petclinic-config
+              key: spring.jpa.database-platform
+
+        - name: SPRING_JPA_HIBERNATE_DDL_AUTO
+          valueFrom:
+            configMapKeyRef:
+              name: petclinic-config
+              key: spring.jpa.hibernate.ddl-auto
+
+        - name: SPRING_JPA_SHOW_SQL
+          valueFrom:
+            configMapKeyRef:
+              name: petclinic-config
+              key: spring.jpa.show-sql
+
+        # -------------------------------------------------
+        #  Ressources
+        # -------------------------------------------------
+        resources:
+          requests:
+            memory: "512Mi"
+            cpu: "250m"
+          limits:
+            memory: "1Gi"
+            cpu: "500m"
+
+        # -------------------------------------------------
+        #  ✅ CORRECTION : Sondes de santé améliorées
+        # -------------------------------------------------
+        livenessProbe:
+          httpGet:
+            path: /actuator/health/liveness
+            port: http
+          initialDelaySeconds: 90    # ✅ Augmenté pour laisser MySQL démarrer
+          periodSeconds: 10
+          failureThreshold: 3
+          timeoutSeconds: 5
+
+        readinessProbe:
+          httpGet:
+            path: /actuator/health/readiness
+            port: http
+          initialDelaySeconds: 60    # ✅ Augmenté
+          periodSeconds: 5
+          failureThreshold: 3
+          timeoutSeconds: 3
+
+        startupProbe:
+          httpGet:
+            path: /actuator/health
+          port: http
+          failureThreshold: 30       # ✅ 30 * 10s = 5min max pour démarrer
+          periodSeconds: 10
+          timeoutSeconds: 3
